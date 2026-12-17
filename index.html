@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>スマケア配車</title>
+<meta name="apple-mobile-web-app-title" content="スマケア配車">
+<meta name="application-name" content="スマケア配車">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon.png">
+<style>
+  body { margin: 0; font-family: -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif; background: #eef6ff; color: #1f2937; }
+  .wrap { max-width: 460px; margin: 0 auto; padding: 24px 18px 40px; text-align: center; }
+  img.logo { width: 120px; height: 120px; border-radius: 26px; box-shadow: 0 2px 10px rgba(0,0,0,.08); }
+  h1 { font-size: 24px; margin: 14px 0 4px; }
+  .sub { color: #6b7280; font-size: 14px; }
+  .card { background: #fff; border-radius: 16px; padding: 16px; margin-top: 18px; text-align: left; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+  .card h2 { font-size: 17px; margin: 0 0 8px; }
+  ol { margin: 0; padding-left: 1.4em; line-height: 1.9; font-size: 16px; }
+  .btn { display: block; margin-top: 20px; padding: 16px; border-radius: 14px; background: #1e88e5; color: #fff; font-size: 18px; font-weight: bold; text-decoration: none; }
+  .note { font-size: 13px; color: #6b7280; margin-top: 14px; line-height: 1.7; text-align: left; }
+  .warn { background: #fffbeb; border: 1px solid #fcd34d; border-radius: 12px; padding: 10px 12px; font-size: 14px; margin-top: 14px; text-align: left; }
+  .go { font-size: 16px; margin-top: 30px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="page">
+  <img class="logo" src="icon-512.png" alt="">
+  <h1>スマケア配車</h1>
+  <div class="sub">介護タクシー 仕事の共有・協力掲示板</div>
+  <div class="go" id="going" hidden>アプリを開いています…</div>
+  <div id="guide" hidden>
+    <div class="card">
+      <h2>📲 はじめに、ホーム画面に追加してください</h2>
+      <ol id="howIos">
+        <li>画面の下（または上）の <b>共有ボタン</b>（四角から矢印が出ているマーク）を押す</li>
+        <li><b>「ホーム画面に追加」</b>を押す</li>
+        <li>右上の<b>「追加」</b>を押す</li>
+      </ol>
+      <ol id="howAndroid" hidden>
+        <li>右上の <b>︙</b> を押す</li>
+        <li><b>「ホーム画面に追加」</b>を押す</li>
+        <li><b>「追加」</b>を押す</li>
+      </ol>
+      <div class="note">ホーム画面に、スマケアのアイコン「スマケア配車」ができます。<br>次からは、そのアイコンを押すと、すぐにアプリが開きます。</div>
+    </div>
+    <div class="warn" id="noKey" hidden>この入口には、会社の専用URLの情報が入っていません。アプリを開いたあと、会社を選んで暗証番号で入ってください。</div>
+    <a class="btn" id="openBtn" href="#">アプリを開く</a>
+    <div class="note">このページは入口です。中身はいつもの協力掲示板です。<br>この入口のURLは、自分の会社の中だけで使ってください。</div>
+  </div>
+</div>
+<script>
+(function () {
+  var APP = 'https://script.google.com/macros/s/AKfycbyF2WK2mfBB59neSWxf1ZewUMcMagjXYwkNu6YvcHO_3ivs24LwpqEOsYHiSb7HvdIhXA/exec';
+  function clean(v) { return String(v || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 80); }
+  // 会社の鍵は「#k=」で受け取る（#のうしろはサーバーに送られない）。ホーム画面から開いたときに消えていても困らないよう、この端末にも覚える
+  var hash = {}; location.hash.replace(/^#/, '').split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) hash[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
+  var key = clean(hash.k);
+  try { if (key) localStorage.setItem('wa_key', key); else key = clean(localStorage.getItem('wa_key')); } catch (e) { }
+  var dest = APP + (key ? '?key=' + key : '');
+  var search = new URLSearchParams(location.search);
+  var fromHome = search.get('go') === '1' || window.navigator.standalone === true;
+  if (fromHome) {   // ホーム画面のアイコンから開いた：すぐアプリへ
+    document.getElementById('going').hidden = false;
+    location.replace(dest);
+    return;
+  }
+  // はじめて開いた：案内を出す。ホーム画面に追加されるURLには「?go=1」を付けておく（次からはすぐアプリへ）
+  try { history.replaceState(null, '', location.pathname + '?go=1' + (key ? '#k=' + key : '')); } catch (e) { }
+  if (/Android/i.test(navigator.userAgent)) { document.getElementById('howIos').hidden = true; document.getElementById('howAndroid').hidden = false; }
+  if (!key) document.getElementById('noKey').hidden = false;
+  document.getElementById('openBtn').href = dest;
+  document.getElementById('guide').hidden = false;
+})();
+</script>
+</body>
+</html>
