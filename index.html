@@ -68,8 +68,8 @@
   var search = new URLSearchParams(location.search);
   var key = clean(hash.k), job = clean(hash.job || search.get('job')).slice(0, 40);
   if (key) set('wa_key', key); else key = clean(get('wa_key'));
-  // e=1：入口から来た印（アプリに「覚えてもらう」の案内を出さない）
-  var q = []; if (key) q.push('key=' + key, 'e=1'); if (job) q.push('job=' + job);
+  // e=1：入口が会社を覚えていた。e=0：覚えていなかった（アプリは番号を入れる画面を出す）
+  var q = []; if (key) q.push('key=' + key, 'e=1'); else q.push('e=0'); if (job) q.push('job=' + job);
   var dest = APP + (q.length ? '?' + q.join('&') : '');
   function go() { $('going').hidden = false; location.replace(dest); }
   function tap(title, note, btn) {
