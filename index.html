@@ -32,6 +32,10 @@
   <h1>スマケア配車</h1>
   <div class="sub">介護タクシー 仕事の共有・協力掲示板</div>
   <div class="go" id="going" hidden>アプリを開いています…</div>
+  <div id="tap" hidden>
+    <div class="card"><h2 id="tapT"></h2><div class="note" id="tapN" style="margin-top:4px;font-size:15px;"></div></div>
+    <a class="btn" id="tapBtn" href="#">アプリを開く</a>
+  </div>
   <div id="guide" hidden>
     <div class="card">
       <h2>📲 はじめに、ホーム画面に追加してください</h2>
@@ -47,7 +51,7 @@
       </ol>
       <div class="note">ホーム画面に、スマケアのアイコン「スマケア配車」ができます。<br>次からは、そのアイコンを押すと、すぐにアプリが開きます。</div>
     </div>
-    <div class="warn" id="noKey" hidden>この入口には、会社の専用URLの情報が入っていません。アプリを開いたあと、会社を選んで暗証番号で入ってください。</div>
+    <div class="warn" id="noKey" hidden>この入口には、会社の専用URLの情報が入っていません。アプリを開いたあと、電話番号と暗証番号で入ってください。</div>
     <a class="btn" id="openBtn" href="#">アプリを開く</a>
     <div class="note">このページは入口です。中身はいつもの協力掲示板です。<br>この入口のURLは、自分の会社の中だけで使ってください。</div>
   </div>
@@ -55,25 +59,47 @@
 <script>
 (function () {
   var APP = 'https://script.google.com/macros/s/AKfycbyF2WK2mfBB59neSWxf1ZewUMcMagjXYwkNu6YvcHO_3ivs24LwpqEOsYHiSb7HvdIhXA/exec';
+  function $(id) { return document.getElementById(id); }
   function clean(v) { return String(v || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 80); }
-  // 会社の鍵は「#k=」で受け取る（#のうしろはサーバーに送られない）。ホーム画面から開いたときに消えていても困らないよう、この端末にも覚える
-  var hash = {}; location.hash.replace(/^#/, '').split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) hash[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
-  var key = clean(hash.k);
-  try { if (key) localStorage.setItem('wa_key', key); else key = clean(localStorage.getItem('wa_key')); } catch (e) { }
-  var dest = APP + (key ? '?key=' + key : '');
+  function get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+  function set(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  // 会社の鍵は「#k=」で受け取る（#のうしろはサーバーに送られない）。このスマホにも覚える（LINEのお知らせの「?job=」には鍵が入っていないため）
+  var hash = {}; location.hash.replace(/^#/, '').split('&').forEach(function (p) { var i = p.indexOf('='); if (i > 0) { try { hash[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); } catch (e) { } } });
   var search = new URLSearchParams(location.search);
-  var fromHome = search.get('go') === '1' || window.navigator.standalone === true;
-  if (fromHome) {   // ホーム画面のアイコンから開いた：すぐアプリへ
-    document.getElementById('going').hidden = false;
-    location.replace(dest);
+  var key = clean(hash.k), job = clean(hash.job || search.get('job')).slice(0, 40);
+  if (key) set('wa_key', key); else key = clean(get('wa_key'));
+  // e=1：入口から来た印（アプリに「覚えてもらう」の案内を出さない）
+  var q = []; if (key) q.push('key=' + key, 'e=1'); if (job) q.push('job=' + job);
+  var dest = APP + (q.length ? '?' + q.join('&') : '');
+  function go() { $('going').hidden = false; location.replace(dest); }
+  function tap(title, note, btn) {
+    $('tapT').textContent = title; $('tapN').textContent = note; $('tapBtn').textContent = btn; $('tapBtn').href = dest;
+    $('tapBtn').onclick = function () { set('wa_tap', String(Date.now())); };
+    $('tap').hidden = false;
+  }
+  // 1. アプリの「覚えてもらう」から来た
+  if (hash.r === '1' && key) {
+    try { history.replaceState(null, '', location.pathname + (job ? '?job=' + job : '')); } catch (e) { }   // 鍵をアドレス欄に残さない
+    if (get('wa_key') === key) tap('✅ 覚えました', '次からは、LINEのお知らせを押すだけで開けます。', job ? '依頼を開く' : 'アプリを開く');
+    else tap('⚠ このスマホでは覚えられませんでした', 'ブラウザーが「プライベート」や「シークレット」になっていないか、確かめてください。アプリは下のボタンで開けます。', 'アプリを開く');
     return;
   }
-  // はじめて開いた：案内を出す。ホーム画面に追加されるURLには「?go=1」を付けておく（次からはすぐアプリへ）
+  // 2. LINEのお知らせから来た
+  if (job) {
+    // iPhoneは、7日間ボタンを1度も押していないページの記録を消す。そうなる前に、5日に1回だけ押してもらう
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    if (key && ios && !(Date.now() - (+get('wa_tap') || 0) < 5 * 86400000)) { tap('📩 依頼のお知らせ', '下のボタンを押してください（この画面は、ときどき出ます。会社の登録を忘れないためです）。', '依頼を開く'); return; }
+    go(); return;
+  }
+  // 3. ホーム画面のアイコンから開いた：すぐアプリへ
+  if (search.get('go') === '1' || window.navigator.standalone === true) { go(); return; }
+  // 4. はじめて開いた：案内を出す。ホーム画面に追加されるURLには「?go=1」を付けておく（次からはすぐアプリへ）
   try { history.replaceState(null, '', location.pathname + '?go=1' + (key ? '#k=' + key : '')); } catch (e) { }
-  if (/Android/i.test(navigator.userAgent)) { document.getElementById('howIos').hidden = true; document.getElementById('howAndroid').hidden = false; }
-  if (!key) document.getElementById('noKey').hidden = false;
-  document.getElementById('openBtn').href = dest;
-  document.getElementById('guide').hidden = false;
+  if (/Android/i.test(navigator.userAgent)) { $('howIos').hidden = true; $('howAndroid').hidden = false; }
+  if (!key) $('noKey').hidden = false;
+  $('openBtn').href = dest;
+  $('openBtn').onclick = function () { set('wa_tap', String(Date.now())); };
+  $('guide').hidden = false;
 })();
 </script>
 </body>
